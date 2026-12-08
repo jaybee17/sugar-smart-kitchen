@@ -428,7 +428,7 @@ function openSettings(){
   document.getElementById("modal").innerHTML='<div class="scrim" data-act="close"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="st"><button class="icon x" data-act="closebtn" aria-label="Close">✕</button><h2 id="st">Settings</h2>'+
   '<h4>Show sugar as</h4><div class="seg" role="group" aria-label="Sugar unit"><button data-act="unit" data-v="g" aria-pressed="'+(S.unit!=="tsp")+'">Grams</button><button data-act="unit" data-v="tsp" aria-pressed="'+(S.unit==="tsp")+'">Teaspoons</button></div><p class="note" style="margin:0 0 6px">About 4 grams of sugar is 1 teaspoon. Package labels always list grams, so typed numbers stay in grams.</p><h4>Daily added-sugar goal</h4><div class="planrow"><input type="number" id="goal" min="5" max="100" value="'+S.goal+'" aria-label="Daily goal in grams" style="flex:0 0 110px;width:110px"><span>grams per day'+(S.unit==="tsp"?" (about "+SV(S.goal)+" teaspoons)":"")+'</span></div>'+
   '<p class="note" style="margin:8px 0 0">25 g is a common limit for women. Ask your doctor or dietitian what is right for you, then set it here.</p>'+
-  '<h4>Daily sodium limit</h4><div class="planrow"><input type="number" id="sodium" min="500" max="6000" step="50" value="'+S.na+'" aria-label="Daily sodium limit in milligrams" style="flex:0 0 110px;width:110px"><span>mg per day</span></div><p class="note" style="margin:8px 0 0">2,300 mg is a common upper limit. Ask your doctor if yours should be lower.</p><div class="actions"><button class="btn" data-act="closebtn">Done</button></div></div></div>';
+  '<h4>Daily sodium limit</h4><div class="planrow"><input type="number" id="sodium" min="500" max="6000" step="50" value="'+S.na+'" aria-label="Daily sodium limit in milligrams" style="flex:0 0 110px;width:110px"><span>mg per day</span></div><p class="note" style="margin:8px 0 0">2,300 mg is a common upper limit. Ask your doctor if yours should be lower.</p><h4>Backup</h4><p class="note" style="margin:0 0 8px">Your recipes and diary live only on this phone. Save a backup file now and then, and keep it in email or Drive. Restore it on any phone.</p><div class="actions" style="margin-top:0"><button class="btn small" type="button" data-act="backup">Save backup</button><button class="btn small ghost" type="button" data-act="restorepick">Restore backup</button></div><input type="file" id="restorefile" accept=".json,application/json" hidden><div class="actions"><button class="btn" data-act="closebtn">Done</button></div></div></div>';
 }
 
 /* ---------- Recipes ---------- */
@@ -854,6 +854,8 @@ document.addEventListener("click",function(e){
   if(a==="chk"){UI.chk=t.dataset.v;render();return;}
   if(a==="open"){openRecipe(id);return;}
   if(a==="openlog"){openLog();return;}
+  if(a==="backup"){var d=new Date(),nm="sugar-smart-backup-"+d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+".json";var u=URL.createObjectURL(new Blob([JSON.stringify({app:"ssk",v:1,data:S})],{type:"application/json"}));var l=document.createElement("a");l.href=u;l.download=nm;document.body.appendChild(l);l.click();l.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);toast("Backup saved");return;}
+  if(a==="restorepick"){document.getElementById("restorefile").click();return;}
   if(a==="unit"){S.unit=t.dataset.v==="tsp"?"tsp":"g";save();openSettings();render();return;}
   if(a==="settings"){openSettings();return;}
   if(a==="fav"){var i=S.favs.indexOf(id);if(i>=0)S.favs.splice(i,1);else S.favs.push(id);save();openRecipe(id);if(UI.tab==="recipes")renderRecipesBody();return;}
@@ -885,6 +887,7 @@ document.addEventListener("click",function(e){
   if(a==="delrecipe"){if(!t.dataset.sure){t.dataset.sure="1";t.textContent="Tap again to delete";return;}S.mine=S.mine.filter(function(x){return x.id!==id;});S.favs=S.favs.filter(function(x){return x!==id;});Object.keys(S.plan).forEach(function(k){S.plan[k]=S.plan[k].filter(function(x){return x!==id;});});save();closeModal();render();toast("Recipe deleted");return;}
 });
 document.addEventListener("change",function(e){
+  if(e.target&&e.target.id==="restorefile"){var f=e.target.files&&e.target.files[0];if(!f)return;var fr=new FileReader();fr.onload=function(){try{var j=JSON.parse(fr.result),d=j&&j.app==="ssk"?j.data:null;if(!d||typeof d!=="object")throw 0;if(!confirm("Replace what is on this phone with the backup?"))return;localStorage.setItem("ssk1",JSON.stringify(d));load();closeModal();render();toast("Backup restored");}catch(x){toast("That is not a Sugar Smart backup file");}};fr.readAsText(f);return;}
   var t=e.target;
   if(t.dataset&&t.dataset.act==="cooktoggle"){UI.cook.done[t.dataset.i]=t.checked;t.closest("label").classList.toggle("done",t.checked);return;}
   if(t.dataset&&t.dataset.act==="toggle"){S.shop.forEach(function(x){if(x.id===t.dataset.id)x.done=t.checked;});save();render();return;}
