@@ -638,7 +638,7 @@ function siteShim(){
       var r=await fetch("api/ai",{method:"POST",headers:{"content-type":"application/json","x-site-code":code},body:JSON.stringify({prompt:prompt,images:imgs})});
       if(r.status===401){try{localStorage.removeItem("ssk_code");}catch(e){}throw{code:"not_granted"};}
       if(r.status===429)throw{code:"rate_limited"};
-      if(!r.ok)throw new Error("ai "+r.status);
+      if(!r.ok){var why="";try{why=(await r.json()).error||"";}catch(e){}throw new Error(why||("ai "+r.status));}
       return (await r.json()).value;
     }
   };
@@ -650,7 +650,7 @@ function chosen(id){return [].slice.call(document.getElementById(id).files||[]).
 function errText(err,what){
   if(err&&err.code==="rate_limited")return "Too many requests right now. Wait a minute and try again.";
   if(err&&err.code==="not_granted")return "Photo reading was not allowed. You can still type it in.";
-  return "Could not read the photo"+(what?"s":"")+". Try a brighter, closer photo, or type it in.";
+  return "Could not read the photo"+(what?"s":"")+". "+((err&&err.message)?"Reason: "+String(err.message).slice(0,220)+" ":"")+"Try a brighter, closer photo, or type it in.";
 }
 function isVideo(f){return /^video\//.test(f.type||"");}
 function videoFrames(file,n){return new Promise(function(res,rej){

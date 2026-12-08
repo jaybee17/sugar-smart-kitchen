@@ -30,7 +30,7 @@ export async function onRequest({ request: req, env }) {
       body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }),
     });
     if (r.status === 429) return json({ error: "Rate limited" }, 429);
-    if (!r.ok) return json({ error: "Gemini API error " + r.status }, 502);
+    if (!r.ok) { let why = ""; try { const e = await r.json(); why = (e.error && e.error.message) || ""; } catch {} return json({ error: "Gemini " + r.status + ": " + why.slice(0, 200) }, 502); }
     const data = await r.json();
     text = ((data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || []).map((b) => b.text || "").join("");
   } else {
