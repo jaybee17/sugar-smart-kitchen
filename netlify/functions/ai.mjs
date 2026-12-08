@@ -1,0 +1,37 @@
+// Reads photos for the Sugar Smart Kitchen app with the Claude API.
+// Set these in Netlify: ANTHROPIC_API_KEY (required), SITE_CODE (strongly recommended), CLAUDE_MODEL (optional).
+const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json" } });
+
+export default async (req) => {
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  const code = process.env.SITE_CODE;
+  if (code && req.headers.get("x-site-code") !== code) return json({ error: "Unauthorized" }, 401);
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return json({ error: "Missing ANTHROPIC_API_KEY" }, 500);
+
+  let body;
+  try { body = await req.json(); } catch { return json({ error: "Bad JSON" }, 400); }
+  const prompt = body && body.prompt;
+  const images = Array.isArray(body && body.images) ? body.images : [];
+  if (typeof prompt !== "string" || prompt.length > 12000) return json({ error: "Bad prompt" }, 400);
+  if (images.length > 10) return json({ error: "Too many images" }, 400);
+  for (const d of images) {
+    if (typeof d !== "string" || !d.startsWith("data:image/jpeg;base64,") || d.length > 3_000_000) return json({ error: "Bad image" }, 400);
+  }
+
+  const content = images.map((d) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: d.split(",")[1] } }));
+  content.push({ type: "text", text: prompt + "\n\nReturn only the JSON object, with no other text." });
+
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: process.env.CLAUDE_MODEL || "claude-sonnet-5-5", max_tokens: 2000, messages: [{ role: "user", content }] }),
+  });
+  if (r.status === 429) return json({ error: "Rate limited" }, 429);
+  if (!r.ok) return json({ error: "Claude API error " + r.status }, 502);
+  const data = await r.json();
+  const text = (data.content || []).map((b) => b.text || "").join("");
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) return json({ error: "No JSON in answer" }, 502);
+  try { return json({ value: JSON.parse(m[0]) }); } catch { return json({ error: "Bad JSON from Claude" }, 502); }
+};
