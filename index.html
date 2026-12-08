@@ -381,7 +381,7 @@ function rcHtml(r,act){
   var L=level(r.s),mc=MEALCOL[r.m]||"var(--accent)";
   var lead=r.ph?'<img class="rc-ph" src="'+r.ph+'" alt="">':'<span class="rc-ic">'+ico(r.m)+'</span>';
   var meta=[mealName(r.m)];if(r.t)meta.push(r.t+" min");if(r.sv)meta.push(r.sv);
-  var bd=(r.mine?'<span class="pill soft">Mine</span>':'')+(r.url?'<span class="pill soft">Reel link</span>':'')+(hasFish(r)?'<span class="pill bad">Fish or seafood</span>':'');
+  var bd=(r.mine?'<span class="pill soft">Mine</span>':'')+(r.url?'<span class="pill soft">Reel link</span>':'')+(r.unk?'<span class="pill soft">Sugar not checked</span>':'')+(hasFish(r)?'<span class="pill bad">Fish or seafood</span>':'');
   var heart=S.favs.indexOf(r.id)>=0?'<span class="heart" aria-label="Saved">♥</span>':'';
   return '<button class="rc" data-act="'+(act||"open")+'" data-id="'+r.id+'" style="--c:'+mc+'">'+lead+'<span class="rc-main"><b>'+esc(r.n)+heart+'</b><small>'+esc(meta.join(" · "))+'</small>'+(bd?'<span class="bd">'+bd+'</span>':'')+'</span><span class="sg '+L[0]+'"><b>'+SV(r.s)+'</b>'+SU()+' sugar</span></button>';
 }
@@ -717,16 +717,16 @@ function openAdd(id){
   '<p class="note" style="margin:6px 0 10px">Works with photos, screenshots, a screen recording of an Instagram or Facebook reel, or the pasted caption. Claude fills in the form for you to check.</p>'+
   '<div class="card" style="margin-bottom:12px"><label for="rp" style="font-weight:600;font-size:14px">Photos, screenshots or a screen recording</label><input type="file" id="rp" accept="image/*,video/*" multiple style="margin:6px 0"><label for="rcap" style="font-weight:600;font-size:14px;display:block;margin-top:6px">Caption from the post (optional)</label><textarea id="rcap" placeholder="Paste the caption or comments with the ingredients" style="min-height:70px;margin:6px 0"></textarea>'+
   '<button class="btn small" type="button" data-act="readrecipe">Read with Claude</button><div id="rstat" class="note" style="margin-top:6px" role="status"></div></div>'+
-  '<form id="recform" class="grid2"><div class="full2"><label for="rn">Recipe name</label><input type="text" id="rn" required maxlength="80" value="'+v(r&&r.n)+'"></div>'+
+  '<form id="recform" class="grid2"><div class="full2"><label for="rn">Recipe name (leave empty and it names itself)</label><input type="text" id="rn" maxlength="80" placeholder="Auto: first line of the caption, or Reel recipe" value="'+v(r&&r.n)+'"></div>'+
   '<div class="full2"><label for="rurl">Link to the reel or post (optional)</label><input type="text" id="rurl" maxlength="300" inputmode="url" placeholder="https://www.instagram.com/reel/..." value="'+v(r&&r.url)+'"></div>'+
   '<div><label for="rm">Meal</label><select id="rm">'+opts+'</select></div>'+
   '<div><label for="rv">Serving</label><input type="text" id="rv" maxlength="40" placeholder="e.g. 1 bowl" value="'+v(r&&r.sv)+'"></div>'+
-  '<div><label for="rt">Minutes</label><input type="number" id="rt" min="0" max="600" inputmode="numeric" value="'+v(r&&r.t)+'"></div>'+
-  '<div><label for="rsu">Sugar per serving (g)</label><input type="number" id="rsu" required min="0" step="0.1" inputmode="decimal" value="'+v(r&&r.s)+'"></div>'+
+  '<div class="full2"><details><summary style="font-weight:600;cursor:pointer;padding:6px 0">More details (optional): minutes, sugar, carbs, calories</summary><div class="grid2" style="margin-top:8px"><div><label for="rt">Minutes</label><input type="number" id="rt" min="0" max="600" inputmode="numeric" value="'+v(r&&r.t)+'"></div>'+
+  '<div><label for="rsu">Sugar per serving (g)</label><input type="number" id="rsu" min="0" step="0.1" inputmode="decimal" value="'+v(r&&r.s)+'"></div>'+
   '<div><label for="rc">Carbs (g)</label><input type="number" id="rc" min="0" step="0.1" inputmode="decimal" value="'+v(r&&r.c)+'"></div>'+
   '<div><label for="rf">Fiber (g)</label><input type="number" id="rf" min="0" step="0.1" inputmode="decimal" value="'+v(r&&r.f)+'"></div>'+
   '<div><label for="rp2">Protein (g)</label><input type="number" id="rp2" min="0" step="0.1" inputmode="decimal" value="'+v(r&&r.p)+'"></div>'+
-  '<div><label for="rk">Calories</label><input type="number" id="rk" min="0" inputmode="numeric" value="'+v(r&&r.k)+'"></div>'+
+  '<div><label for="rk">Calories</label><input type="number" id="rk" min="0" inputmode="numeric" value="'+v(r&&r.k)+'"></div></div></details></div>'+
   '<div class="full2"><label for="ri">Ingredients (one per line)</label><textarea id="ri" style="min-height:130px">'+(r?esc(r.i.join("\n")):"")+'</textarea></div>'+
   '<div class="full2" id="rfish" aria-live="polite"></div>'+
   '<div class="full2"><label for="rs">Steps (one per line)</label><textarea id="rs" style="min-height:130px">'+(r?esc(r.st.join("\n")):"")+'</textarea></div>'+
@@ -740,7 +740,15 @@ function saveRecipe(){
   function lines(id){return document.getElementById(id).value.split("\n").map(function(x){return x.trim();}).filter(Boolean);}
   var rec={id:UI.editId||"u"+uid(),n:document.getElementById("rn").value.trim(),m:document.getElementById("rm").value,t:n("rt"),s:n("rsu")||0,c:n("rc"),f:n("rf"),p:n("rp2"),k:n("rk"),
     sv:document.getElementById("rv").value.trim(),i:lines("ri"),st:lines("rs"),mine:true,ph:UI.draftPhoto||null,url:cleanUrl(document.getElementById("rurl").value)};
-  if(!rec.n||(!rec.i.length&&!rec.url))return;
+  var cap=(document.getElementById("rcap")||{value:""}).value.trim();
+  if(!rec.i.length&&!rec.url&&!cap)return toast("Paste a link or the caption first");
+  if(cap&&!rec.i.length){var cl=cap.split("\n").map(function(x){return x.trim();}).filter(Boolean);
+    var ing=cl.filter(function(x){return /^([-•*·]|\d+[.)]?\s|\d+\/\d|\d*\s?(cup|cups|tbsp|tsp|g|kg|ml|oz|lb|clove|egg|can)s?\b)/i.test(x);});
+    if(ing.length){rec.i=ing.map(function(x){return x.replace(/^[-•*·]\s*/,"");});if(!rec.st.length)rec.st=cl.filter(function(x){return ing.indexOf(x)<0;}).slice(0,30);}
+    else if(!rec.st.length)rec.st=cl.slice(0,40);}
+  if(!rec.n){var first=cap.split("\n")[0].replace(/#\S+/g,"").replace(/https?:\/\/\S+/g,"").trim();
+    rec.n=first?first.slice(0,60):(rec.url?srcName(rec.url):"My recipe");}
+  if(rec.s==null||document.getElementById("rsu").value==="")rec.unk=true;
   if(!rec.st.length)rec.st=["No steps saved yet. Tap Edit to add them."];
   var idx=-1;S.mine.forEach(function(x,j){if(x.id===rec.id)idx=j;});
   if(idx>=0)S.mine[idx]=rec;else S.mine.unshift(rec);
