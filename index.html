@@ -854,7 +854,7 @@ document.addEventListener("click",function(e){
   if(a==="chk"){UI.chk=t.dataset.v;render();return;}
   if(a==="open"){openRecipe(id);return;}
   if(a==="openlog"){openLog();return;}
-  if(a==="backup"){var d=new Date(),nm="sugar-smart-backup-"+d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+".json";var u=URL.createObjectURL(new Blob([JSON.stringify({app:"ssk",v:1,data:S})],{type:"application/json"}));var l=document.createElement("a");l.href=u;l.download=nm;document.body.appendChild(l);l.click();l.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);toast("Backup saved");return;}
+  if(a==="backup"){var d=new Date(),nm="sugar-smart-backup-"+d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+".json";var txt=JSON.stringify({app:"ssk",v:1,data:S});if(window.claude&&window.claude.use){window.claude.use("downloads").then(function(dl){if(!dl)return toast("Saving files is not available here");return dl.save({filename:nm,data:txt}).then(function(){toast("Backup saved");});}).catch(function(){toast("Backup not saved");});return;}var u=URL.createObjectURL(new Blob([txt],{type:"application/json"}));var l=document.createElement("a");l.href=u;l.download=nm;document.body.appendChild(l);l.click();l.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);toast("Backup saved");return;}
   if(a==="restorepick"){document.getElementById("restorefile").click();return;}
   if(a==="unit"){S.unit=t.dataset.v==="tsp"?"tsp":"g";save();openSettings();render();return;}
   if(a==="settings"){openSettings();return;}
