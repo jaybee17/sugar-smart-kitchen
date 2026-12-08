@@ -741,7 +741,7 @@ function saveRecipe(){
   var rec={id:UI.editId||"u"+uid(),n:document.getElementById("rn").value.trim(),m:document.getElementById("rm").value,t:n("rt"),s:n("rsu")||0,c:n("rc"),f:n("rf"),p:n("rp2"),k:n("rk"),
     sv:document.getElementById("rv").value.trim(),i:lines("ri"),st:lines("rs"),mine:true,ph:UI.draftPhoto||null,url:cleanUrl(document.getElementById("rurl").value)};
   var cap=(document.getElementById("rcap")||{value:""}).value.trim();
-  if(!rec.i.length&&!rec.url&&!cap&&!rec.ph&&!rec.n)return toast("Add a picture, a link, or the caption first");
+  if(!rec.n&&!cap&&!rec.ph&&!rec.i.length&&!UI.editId){var st=document.getElementById("rstat");if(st)st.textContent="A link alone cannot be read. Choose a screenshot of the reel above, then tap Read with Claude, or type a title.";return toast("Add a screenshot of the reel, or type a title");}
   if(cap&&!rec.i.length){var cl=cap.split("\n").map(function(x){return x.trim();}).filter(Boolean);
     var ing=cl.filter(function(x){return /^([-•*·]|\d+[.)]?\s|\d+\/\d|\d*\s?(cup|cups|tbsp|tsp|g|kg|ml|oz|lb|clove|egg|can)s?\b)/i.test(x);});
     if(ing.length){rec.i=ing.map(function(x){return x.replace(/^[-•*·]\s*/,"");});if(!rec.st.length)rec.st=cl.filter(function(x){return ing.indexOf(x)<0;}).slice(0,30);}
