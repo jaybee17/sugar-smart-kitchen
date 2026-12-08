@@ -635,7 +635,7 @@ function siteShim(){
       var imgs=[];for(var i=0;i<((o&&o.images)||[]).length;i++)imgs.push(await toDataUrl(o.images[i]));
       var code="";try{code=localStorage.getItem("ssk_code")||"";}catch(e){}
       if(!code){try{code=(window.prompt("Enter the family code to use photo reading")||"").trim();}catch(e){}if(code){try{localStorage.setItem("ssk_code",code);}catch(e){}}}
-      var r=await fetch("/.netlify/functions/ai",{method:"POST",headers:{"content-type":"application/json","x-site-code":code},body:JSON.stringify({prompt:prompt,images:imgs})});
+      var r=await fetch("api/ai",{method:"POST",headers:{"content-type":"application/json","x-site-code":code},body:JSON.stringify({prompt:prompt,images:imgs})});
       if(r.status===401){try{localStorage.removeItem("ssk_code");}catch(e){}throw{code:"not_granted"};}
       if(r.status===429)throw{code:"rate_limited"};
       if(!r.ok)throw new Error("ai "+r.status);
@@ -716,7 +716,7 @@ function openAdd(id){
   '<button class="icon x" data-act="closebtn" aria-label="Close">✕</button><h2 id="at">'+(r?'Edit recipe':'Add my recipe')+'</h2>'+
   '<p class="note" style="margin:6px 0 10px">Works with photos, screenshots, a screen recording of an Instagram or Facebook reel, or the pasted caption. Claude fills in the form for you to check.</p>'+
   '<div class="card" style="margin-bottom:12px"><label for="rp" style="font-weight:600;font-size:14px">Photos, screenshots or a screen recording</label><input type="file" id="rp" accept="image/*,video/*" multiple style="margin:6px 0"><label for="rcap" style="font-weight:600;font-size:14px;display:block;margin-top:6px">Caption from the post (optional)</label><textarea id="rcap" placeholder="Paste the caption or comments with the ingredients" style="min-height:70px;margin:6px 0"></textarea>'+
-  '<button class="btn small" type="button" data-act="readrecipe">Read with Claude</button><div id="rstat" class="note" style="margin-top:6px" role="status"></div></div>'+
+  '<div id="rpv" style="margin:6px 0"></div><button class="btn small" type="button" data-act="readrecipe">Read with Claude</button><div id="rstat" class="note" style="margin-top:6px" role="status"></div></div>'+
   '<form id="recform" class="grid2"><div class="full2"><label for="rn">Recipe name (leave empty and it names itself)</label><input type="text" id="rn" maxlength="80" placeholder="Auto: first line of the caption, or Reel recipe" value="'+v(r&&r.n)+'"></div>'+
   '<div class="full2"><label for="rurl">Link to the reel or post (optional)</label><input type="text" id="rurl" maxlength="300" inputmode="url" placeholder="https://www.instagram.com/reel/..." value="'+v(r&&r.url)+'"></div>'+
   '<div><label for="rm">Meal</label><select id="rm">'+opts+'</select></div>'+
@@ -741,7 +741,7 @@ function saveRecipe(){
   var rec={id:UI.editId||"u"+uid(),n:document.getElementById("rn").value.trim(),m:document.getElementById("rm").value,t:n("rt"),s:n("rsu")||0,c:n("rc"),f:n("rf"),p:n("rp2"),k:n("rk"),
     sv:document.getElementById("rv").value.trim(),i:lines("ri"),st:lines("rs"),mine:true,ph:UI.draftPhoto||null,url:cleanUrl(document.getElementById("rurl").value)};
   var cap=(document.getElementById("rcap")||{value:""}).value.trim();
-  if(!rec.i.length&&!rec.url&&!cap)return toast("Paste a link or the caption first");
+  if(!rec.i.length&&!rec.url&&!cap&&!rec.ph&&!rec.n)return toast("Add a picture, a link, or the caption first");
   if(cap&&!rec.i.length){var cl=cap.split("\n").map(function(x){return x.trim();}).filter(Boolean);
     var ing=cl.filter(function(x){return /^([-•*·]|\d+[.)]?\s|\d+\/\d|\d*\s?(cup|cups|tbsp|tsp|g|kg|ml|oz|lb|clove|egg|can)s?\b)/i.test(x);});
     if(ing.length){rec.i=ing.map(function(x){return x.replace(/^[-•*·]\s*/,"");});if(!rec.st.length)rec.st=cl.filter(function(x){return ing.indexOf(x)<0;}).slice(0,30);}
@@ -887,6 +887,10 @@ document.addEventListener("click",function(e){
   if(a==="delrecipe"){if(!t.dataset.sure){t.dataset.sure="1";t.textContent="Tap again to delete";return;}S.mine=S.mine.filter(function(x){return x.id!==id;});S.favs=S.favs.filter(function(x){return x!==id;});Object.keys(S.plan).forEach(function(k){S.plan[k]=S.plan[k].filter(function(x){return x!==id;});});save();closeModal();render();toast("Recipe deleted");return;}
 });
 document.addEventListener("change",function(e){
+  if(e.target&&e.target.id==="rp"){var f0=(e.target.files||[])[0];if(!f0)return;var box=document.getElementById("rpv");
+    (isVideo(f0)?videoFrames(f0,1).then(function(a){return a[0];}):Promise.resolve(f0)).then(function(b){return shrink(b,480,.6);}).then(blobToUrl).then(function(u){
+      UI.draftPhoto=u;if(box)box.innerHTML='<img src="'+u+'" alt="Recipe picture" style="max-width:100%;max-height:180px;border-radius:12px;display:block"><div class="note" style="margin-top:4px">This picture will be saved with the recipe. Type the title below.</div>';
+      var rn=document.getElementById("rn");if(rn&&!rn.value)rn.focus();}).catch(function(){});}
   if(e.target&&e.target.id==="restorefile"){var f=e.target.files&&e.target.files[0];if(!f)return;var fr=new FileReader();fr.onload=function(){try{var j=JSON.parse(fr.result),d=j&&j.app==="ssk"?j.data:null;if(!d||typeof d!=="object")throw 0;if(!confirm("Replace what is on this phone with the backup?"))return;localStorage.setItem("ssk1",JSON.stringify(d));load();closeModal();render();toast("Backup restored");}catch(x){toast("That is not a Sugar Smart backup file");}};fr.readAsText(f);return;}
   var t=e.target;
   if(t.dataset&&t.dataset.act==="cooktoggle"){UI.cook.done[t.dataset.i]=t.checked;t.closest("label").classList.toggle("done",t.checked);return;}
