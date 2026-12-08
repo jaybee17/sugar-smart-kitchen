@@ -24,11 +24,16 @@ export async function onRequest({ request: req, env }) {
     // Free Google Gemini tier (key from aistudio.google.com)
     const parts = images.map((d) => ({ inline_data: { mime_type: "image/jpeg", data: d.split(",")[1] } }));
     parts.push({ text: prompt + "\n\nReturn only the JSON object, with no other text." });
-    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + (env.GEMINI_MODEL || "gemini-2.5-flash") + ":generateContent", {
-      method: "POST",
-      headers: { "x-goog-api-key": gkey, "content-type": "application/json" },
-      body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }),
-    });
+    const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-latest"];
+    let r = null;
+    for (const m of models) {
+      r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", {
+        method: "POST",
+        headers: { "x-goog-api-key": gkey, "content-type": "application/json" },
+        body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }),
+      });
+      if (r.status !== 404) break;
+    }
     if (r.status === 429) return json({ error: "Rate limited" }, 429);
     if (!r.ok) { let why = ""; try { const e = await r.json(); why = (e.error && e.error.message) || ""; } catch {} return json({ error: "Gemini " + r.status + ": " + why.slice(0, 200) }, 502); }
     const data = await r.json();
